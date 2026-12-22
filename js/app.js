@@ -136,14 +136,19 @@ function renderAuthScreen(mode = 'login') {
       err.replaceChildren();
       const u = url.value.trim(), k = key.value.trim();
       if (!/^https?:\/\/.+/i.test(u)) return err.appendChild(banner('error', 'أدخل رابط مشروع Supabase بشكل صحيح (يبدأ بـ https://)'));
-      if (k.length < 20) return err.appendChild(banner('error', 'أدخل مفتاح anon public key من إعدادات المشروع (Settings → API)'));
-      submit.disabled = true;
+      if (k.length < 20) return err.appendChild(banner('error', 'أدخل المفتاح العام (sb_publishable_... أو anon key) من إعدادات المشروع (Settings → API)'));
+      submit.disabled = true; submit.textContent = 'جاري فحص الاتصال…';
       try {
         sb.setConfig(u, k);
-        const ok = await sb.refreshConfigFromProject();
-        if (!ok) { err.appendChild(banner('warn', 'تم حفظ الإعدادات لكن تعذر الوصول للخادم الآن. تحقق من الرابط والمفتاح.')); }
-        setTimeout(() => location.reload(), ok ? 300 : 1500);
-      } catch (e) { err.appendChild(banner('error', e.message)); submit.disabled = false; }
+        const check = await sb.checkConnection();
+        if (!check.ok) {
+          err.appendChild(banner('error', 'تعذر الاتصال بمشروع Supabase: ' + (check.error || 'تحقق من الرابط والمفتاح واتصال الإنترنت')));
+          submit.disabled = false; submit.textContent = 'حفظ والاتصال';
+          return;
+        }
+        err.appendChild(banner('ok', 'تم الاتصال بمشروع Supabase بنجاح ✓'));
+        setTimeout(() => location.reload(), 400);
+      } catch (e) { err.appendChild(banner('error', e.message)); submit.disabled = false; submit.textContent = 'حفظ والاتصال'; }
     } }, 'حفظ والاتصال');
     card.appendChild(el('div', { class: 'col gap-14' },
       el('div', { class: 'field' }, el('label', {}, 'رابط مشروع Supabase (Project URL)'), url),

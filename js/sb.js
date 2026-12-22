@@ -10,9 +10,11 @@ function readConfig() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(LS_CONFIG) || '{}'); } catch {}
   const injected = (typeof window !== 'undefined' && window.FASHION_CONFIG) || {};
+  // The build-time config.js is authoritative (pinned URL + publishable key),
+  // so a stale value in browser storage can never override the deployed project.
   return {
-    url: String(saved.url || injected.supabaseUrl || '').trim().replace(/\/+$/, ''),
-    anonKey: String(saved.anonKey || injected.supabaseAnonKey || '').trim(),
+    url: String(injected.supabaseUrl || saved.url || '').trim().replace(/\/+$/, ''),
+    anonKey: String(injected.supabaseAnonKey || saved.anonKey || '').trim(),
   };
 }
 
@@ -32,16 +34,19 @@ let refreshing = null;
 
 export function getSession() { return session; }
 export function currentUser() { return session ? session.user : null; }
-export function currentAccessToken() { return session && session.access_token ? session.access_token : config.anonKey; }
+export function currentAccessToken() { return session && session.access_token ? session.access_token : ''; }
 function saveSession(s) {
   session = s;
   if (s) localStorage.setItem(LS_SESSION, JSON.stringify(s)); else localStorage.removeItem(LS_SESSION);
 }
 export function clearSession() { saveSession(null); }
 
+// The publishable/anon key only travels in the `apikey` header. The
+// Authorization header carries a signed-in user's JWT and is omitted otherwise.
 export function authHeaders() {
-  const token = session && session.access_token ? session.access_token : config.anonKey;
-  return { apikey: config.anonKey, Authorization: `Bearer ${token}` };
+  const h = { apikey: config.anonKey };
+  if (session && session.access_token) h.Authorization = `Bearer ${session.access_token}`;
+  return h;
 }
 
 function translateAuthError(data, status) {
@@ -65,6 +70,7 @@ function translateAuthError(data, status) {
   if (/User already registered/i.test(raw)) return 'هذا البريد الإلكتروني مسجل بالفعل';
   if (/Password should be/i.test(raw)) return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
   if (/Invalid API key/i.test(raw)) return 'مفتاح Supabase (anon key) غير صحيح';
+  if (/No API key found/i.test(raw)) return 'لم يُرسل المفتاح العام — تحقق من إعدادات الاتصال (config.js)';
   if (/Failed to fetch|NetworkError|Load failed/i.test(raw)) return 'تعذر الاتصال بالخادم، تحقق من رابط Supabase واتصال الإنترنت';
   return raw || `فشل الطلب (${status})`;
 }
@@ -129,8 +135,10 @@ async function refreshSession() {
 export async function request(method, path, { body, headers = {}, auth = true, prefer, retry = true, base } = {}) {
   if (!isConfigured() && !base) throw new ApiError('لوحة التحكم غير مرتبطة بمشروع Supabase بعد', 0, 'not_configured');
   const url = (base || config.url) + path;
-  const h = { Accept: 'application/json', ...headers };
-  if (auth) Object.assign(h, authHeaders());
+  // `apikey` is ALWAYS required (Auth, REST and Storage alike); user JWT is
+  // attached only when `auth` is requested and a session exists.
+  const h = { Accept: 'application/json', apikey: config.anonKey, ...headers };
+  if (auth && session && session.access_token) h.Authorization = `Bearer ${session.access_token}`;
   if (body !== undefined && !(body instanceof Blob) && !(body instanceof FormData) && typeof body !== 'string') {
     h['Content-Type'] = 'application/json';
     body = JSON.stringify(body);
@@ -244,7 +252,7 @@ export async function uploadImage(bucket, path, blob, onProgress) {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url, true);
     xhr.setRequestHeader('apikey', config.anonKey);
-    xhr.setRequestHeader('Authorization', `Bearer ${currentAccessToken()}`);
+    if (currentAccessToken()) xhr.setRequestHeader('Authorization', `Bearer ${currentAccessToken()}`);
     xhr.setRequestHeader('Content-Type', blob.type || 'image/jpeg');
     xhr.setRequestHeader('x-upsert', 'true');
     xhr.setRequestHeader('cache-control', '3600');
@@ -272,10 +280,23 @@ export function publicUrl(bucket, path) {
 export function deleteObject(bucket, path) {
   return request('DELETE', `/storage/v1/object/${bucket}/${path}`).catch(() => null);
 }
-export async function refreshConfigFromProject() {
-  // Optional: verify project reachability without failing hard.
+export async function checkConnection(timeoutMs = 12000) {
+  if (!isConfigured()) return { ok: false, error: 'لم يُضبط رابط المشروع أو المفتاح العام', status: 0 };
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${config.url}/auth/v1/health`, { headers: { apikey: config.anonKey } });
-    return res.ok;
-  } catch { return false; }
+    // A lightweight, RLS-protected REST read: HTTP 200 means URL + publishable key are accepted.
+    const res = await fetch(`${config.url}/rest/v1/stores?select=id&limit=1`, {
+      headers: { apikey: config.anonKey, Accept: 'application/json' }, signal: ctl.signal,
+    });
+    if (res.ok) return { ok: true, status: res.status };
+    let msg = `HTTP ${res.status}`;
+    try { const d = await res.json(); msg = d.message || d.error_description || d.error || msg; } catch {}
+    return { ok: false, error: msg, status: res.status };
+  } catch (e) {
+    return { ok: false, error: e && e.name === 'AbortError' ? 'انتهت مهلة الاتصال بالخادم' : 'تعذر الاتصال بالخادم، تحقق من اتصالك بالإنترنت', status: 0 };
+  } finally { clearTimeout(timer); }
+}
+export async function refreshConfigFromProject() {
+  return (await checkConnection()).ok;
 }
