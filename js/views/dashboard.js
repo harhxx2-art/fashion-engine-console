@@ -1,6 +1,6 @@
-import { el, icon, money, fmtDate, timeAgo, statusChip, skeletonCards, banner, emptyState } from '../util.js';
-import * as sb from '../sb.js';
-import { state, route, navigate, setTopbar, setView, currency, lowStockThreshold } from '../app.js';
+import { el, icon, money, fmtDate, timeAgo, statusChip, skeletonCards, banner, emptyState } from '../util.js?v=4';
+import * as sb from '../sb.js?v=4';
+import { state, route, navigate, setTopbar, setView, currency, lowStockThreshold } from '../app.js?v=4';
 
 function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
 function dayKey(d) { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }

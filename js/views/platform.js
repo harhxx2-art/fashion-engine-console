@@ -1,6 +1,6 @@
-import { el, icon, toast, banner, openModal, field, setFieldError, slugify, downloadText, copyText, fmtDate, clear, emptyState, skeletonCards } from '../util.js';
-import * as sb from '../sb.js';
-import { state, route, navigate, setTopbar, setView, loadContext, emit } from '../app.js';
+import { el, icon, toast, banner, openModal, field, setFieldError, slugify, downloadText, copyText, fmtDate, clear, emptyState, skeletonCards } from '../util.js?v=4';
+import * as sb from '../sb.js?v=4';
+import { state, route, navigate, setTopbar, setView, loadContext, emit } from '../app.js?v=4';
 
 const DEFAULT_COLORS = { primary: '#1C1C1E', secondary: '#B8935A', background: '#F6F5F2', offer: '#1F8A5B', primaryDark: '#E3C48A', backgroundDark: '#0F1012' };
 const DEFAULT_CATS = [{ name: 'رجالي', icon: 'man' }, { name: 'حريمي', icon: 'woman' }, { name: 'أطفال', icon: 'child' }, { name: 'أحذية', icon: 'shoe' }, { name: 'إكسسوارات', icon: 'watch' }];

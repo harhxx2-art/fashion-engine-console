@@ -3,7 +3,27 @@ const LS_CONFIG = 'fe_console_config';
 const LS_SESSION = 'fe_console_session';
 
 export class ApiError extends Error {
-  constructor(message, status = 0, code = '') { super(message); this.status = status; this.code = code; }
+  constructor(message, status = 0, code = '', detail = '') {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+// Full technical description shown in error boxes: translated message +
+// original browser/server error + HTTP status, so failures are never hidden.
+export function describeError(e) {
+  if (!e) return 'خطأ غير معروف';
+  if (e instanceof ApiError) {
+    const meta = [];
+    if (e.detail) meta.push(e.detail);
+    meta.push('status ' + (e.status ?? 0));
+    if (e.code && !String(e.detail || '').includes(e.code)) meta.push(e.code);
+    return e.message + ' — ' + meta.join(' · ');
+  }
+  return (e.name || 'Error') + ': ' + (e.message || String(e));
 }
 
 function readConfig() {
@@ -145,8 +165,18 @@ export async function request(method, path, { body, headers = {}, auth = true, p
   }
   if (prefer) h.Prefer = prefer;
   let res;
-  try { res = await fetch(url, { method, headers: h, body }); }
-  catch { throw new ApiError('تعذر الاتصال بالخادم، تحقق من اتصالك بالإنترنت', 0, 'network'); }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 25000);
+  try { res = await fetch(url, { method, headers: h, body, signal: ctl.signal }); }
+  catch (err) {
+    const ename = (err && err.name) || 'Error';
+    const emsg = (err && err.message) || String(err);
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const detail = ename + ': ' + emsg
+      + (ename === 'AbortError' ? ' (انتهت مهلة الطلب بعد 25 ثانية)' : '')
+      + (offline ? ' · الجهاز يشير إلى عدم وجود اتصال بالإنترنت' : '');
+    throw new ApiError('تعذر الاتصال بالخادم', 0, 'network', detail);
+  } finally { clearTimeout(timer); }
   if (res.status === 401 && auth && retry && session && session.refresh_token) {
     if (await refreshSession()) return request(method, path, { body, headers, prefer, retry: false, base });
   }
@@ -156,7 +186,11 @@ export async function request(method, path, { body, headers = {}, auth = true, p
   if (!res.ok) {
     const isAuth = path.startsWith('/auth/');
     const msg = isAuth ? translateAuthError(data, res.status) : translateDbError(data, res.status);
-    throw new ApiError(msg, res.status, (data && (data.code || data.error_code)) || '');
+    const code = (data && (data.code || data.error_code)) || '';
+    let raw = '';
+    if (data && typeof data === 'object') raw = data.msg || data.message || data.error_description || data.error || '';
+    const detail = 'HTTP ' + res.status + (code ? ' · ' + code : '') + (raw ? ': ' + String(raw).slice(0, 300) : '');
+    throw new ApiError(msg, res.status, code, detail);
   }
   return data;
 }
@@ -294,7 +328,13 @@ export async function checkConnection(timeoutMs = 12000) {
     try { const d = await res.json(); msg = d.message || d.error_description || d.error || msg; } catch {}
     return { ok: false, error: msg, status: res.status };
   } catch (e) {
-    return { ok: false, error: e && e.name === 'AbortError' ? 'انتهت مهلة الاتصال بالخادم' : 'تعذر الاتصال بالخادم، تحقق من اتصالك بالإنترنت', status: 0 };
+    const ename = (e && e.name) || 'Error';
+    const emsg = (e && e.message) || String(e);
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const detail = ename + ': ' + emsg
+      + (ename === 'AbortError' ? ' (انتهت مهلة الطلب بعد ' + Math.round(timeoutMs / 1000) + ' ثانية)' : '')
+      + (offline ? ' · الجهاز يشير إلى عدم وجود اتصال بالإنترنت' : '');
+    return { ok: false, error: detail, status: 0 };
   } finally { clearTimeout(timer); }
 }
 export async function refreshConfigFromProject() {

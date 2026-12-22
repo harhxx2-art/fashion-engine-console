@@ -1,5 +1,5 @@
-import { el, icon, toast, banner, initials, statusChip, fmtDate, timeAgo, openModal, clear } from './util.js';
-import * as sb from './sb.js';
+import { el, icon, toast, banner, initials, statusChip, fmtDate, timeAgo, openModal, clear } from './util.js?v=4';
+import * as sb from './sb.js?v=4';
 
 // ---------- Global state ----------
 export const state = {
@@ -55,7 +55,7 @@ async function boot() {
   try {
     await loadContext();
   } catch (e) {
-    renderFatal(e.message || 'تعذر تحميل بيانات الحساب');
+    renderFatal(sb.describeError(e));
     return;
   }
   if (!state.store && !state.isPlatformAdmin) return renderAuthScreen('nostore');
@@ -142,13 +142,13 @@ function renderAuthScreen(mode = 'login') {
         sb.setConfig(u, k);
         const check = await sb.checkConnection();
         if (!check.ok) {
-          err.appendChild(banner('error', 'تعذر الاتصال بمشروع Supabase: ' + (check.error || 'تحقق من الرابط والمفتاح واتصال الإنترنت')));
+          err.appendChild(banner('error', 'تعذر الاتصال بمشروع Supabase: ' + sb.describeError({ name: 'ApiError', message: check.error || 'فشل الاتصال', status: check.status || 0 })));
           submit.disabled = false; submit.textContent = 'حفظ والاتصال';
           return;
         }
         err.appendChild(banner('ok', 'تم الاتصال بمشروع Supabase بنجاح ✓'));
         setTimeout(() => location.reload(), 400);
-      } catch (e) { err.appendChild(banner('error', e.message)); submit.disabled = false; submit.textContent = 'حفظ والاتصال'; }
+      } catch (e) { err.appendChild(banner('error', sb.describeError(e))); submit.disabled = false; submit.textContent = 'حفظ والاتصال'; }
     } }, 'حفظ والاتصال');
     card.appendChild(el('div', { class: 'col gap-14' },
       el('div', { class: 'field' }, el('label', {}, 'رابط مشروع Supabase (Project URL)'), url),
@@ -171,7 +171,7 @@ function renderAuthScreen(mode = 'login') {
         try {
           const r = await sb.rpc('bootstrap_platform_admin');
           if (r && r.admin) { toast('تم تفعيل حسابك كمدير للمنظومة', 'ok'); await loadContext(); if (state.isPlatformAdmin) { renderAuthScreen('nostore'); } }
-        } catch (err) { toast(err.message || 'تعذر التفعيل', 'err'); e.target.disabled = false; }
+        } catch (err) { toast(sb.describeError(err), 'err'); e.target.disabled = false; }
       } }, 'تهيئة المنظومة: اجعل حسابي مدير المنظومة'));
       wrap.appendChild(el('div', { class: 'hint center' }, 'متاح فقط لأول حساب يُنشئ المنظومة، وبعدها يمكنك إنشاء المتاجر وربط أصحابها.'));
     }
@@ -206,7 +206,7 @@ function renderAuthScreen(mode = 'login') {
         try {
           await sb.signIn(email.value, pass.value);
           await bootFresh();
-        } catch (ex) { err.appendChild(banner('error', ex.message || 'تعذر تسجيل الدخول')); btn.disabled = false; btn.textContent = 'دخول'; }
+        } catch (ex) { err.appendChild(banner('error', 'تعذر تسجيل الدخول — ' + sb.describeError(ex))); btn.disabled = false; btn.textContent = 'دخول'; }
       } },
         el('div', { class: 'field' }, el('label', {}, 'البريد الإلكتروني'), email),
         el('div', { class: 'field' }, el('label', {}, 'كلمة المرور'), pass),
@@ -234,7 +234,7 @@ function renderAuthScreen(mode = 'login') {
               banner('ok', 'تم إنشاء الحساب. افتح الرسالة المرسلة إلى بريدك لتأكيد الحساب، ثم سجّل الدخول.'),
               el('button', { class: 'btn block', onclick: () => renderAuthScreen('login') }, 'الذهاب لتسجيل الدخول')));
           } else { await bootFresh(); }
-        } catch (ex) { err.appendChild(banner('error', ex.message || 'تعذر إنشاء الحساب')); btn.disabled = false; btn.textContent = 'إنشاء الحساب'; }
+        } catch (ex) { err.appendChild(banner('error', 'تعذر إنشاء الحساب — ' + sb.describeError(ex))); btn.disabled = false; btn.textContent = 'إنشاء الحساب'; }
       } },
         el('div', { class: 'field' }, el('label', {}, 'الاسم الكامل'), name),
         el('div', { class: 'field' }, el('label', {}, 'رقم الهاتف'), phone),
@@ -254,7 +254,7 @@ function renderAuthScreen(mode = 'login') {
       if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email.value.trim())) return err.appendChild(banner('error', 'يرجى إدخال بريد إلكتروني صحيح'));
       btn.disabled = true;
       try { await sb.resetPassword(email.value); err.appendChild(banner('ok', 'إذا كان البريد مسجلاً فستصلك رسالة بها رابط لإعادة تعيين كلمة المرور.')); }
-      catch (ex) { err.appendChild(banner('error', ex.message)); }
+      catch (ex) { err.appendChild(banner('error', sb.describeError(ex))); }
       btn.disabled = false;
     });
     card.appendChild(el('div', { class: 'col gap-14' },
@@ -266,7 +266,8 @@ function renderAuthScreen(mode = 'login') {
     renderForm();
   }
   const foot = el('div', { class: 'auth-foot' },
-    el('button', { class: 'link', onclick: () => renderAuthScreen('setup') }, 'إعدادات الاتصال بـ Supabase'));
+    el('button', { class: 'link', onclick: () => renderAuthScreen('setup') }, 'إعدادات الاتصال بـ Supabase'),
+    el('div', { class: 'tiny muted', style: { marginTop: '8px' } }, 'إصدار اللوحة v4 · ' + (sb.getConfig().url || 'لم يُضبط الاتصال')));
   card.appendChild(foot);
   root.appendChild(el('div', { class: 'auth-wrap' }, card));
 }
@@ -426,7 +427,7 @@ async function renderRoute() {
     if (token !== renderToken) return;
     if (e && e.status === 401) { toast('انتهت صلاحية الجلسة، سجّل الدخول مرة أخرى', 'err'); doLogout(); return; }
     clear(view).appendChild(el('div', { class: 'card' },
-      banner('error', e.message || 'حدث خطأ غير متوقع'),
+      banner('error', sb.describeError(e)),
       el('button', { class: 'btn soft mt-12', onclick: () => renderRoute() }, 'إعادة المحاولة')));
   }
 }
@@ -507,7 +508,7 @@ async function openNotifications() {
     // mark visible as read
     const unreadIds = rows.filter(r => !r.is_read).map(r => r.id);
     if (unreadIds.length) { try { await sb.from('notifications').update({ is_read: true }).in('id', unreadIds); state.unreadCount = 0; } catch {} }
-  } catch (e) { clear(body).appendChild(banner('error', e.message)); }
+  } catch (e) { clear(body).appendChild(banner('error', sb.describeError(e))); }
 }
 function setTopbarRefreshBell() {
   const bell = document.querySelector('.topbar .icon-btn[aria-label="الإشعارات"]');
@@ -518,9 +519,9 @@ function setTopbarRefreshBell() {
 window.addEventListener('fe:store-updated', async () => { await loadContext(); renderShell(); renderRoute(); });
 
 // ---------- Register routes (views) ----------
-import('./views/auth.js').then(() => import('./views/dashboard.js')).then(() => import('./views/products.js'))
-  .then(() => import('./views/orders.js')).then(() => import('./views/admin.js')).then(() => import('./views/marketing.js'))
-  .then(() => import('./views/customers.js')).then(() => import('./views/settings.js')).then(() => import('./views/platform.js'))
+import('./views/auth.js?v=4').then(() => import('./views/dashboard.js?v=4')).then(() => import('./views/products.js?v=4'))
+  .then(() => import('./views/orders.js?v=4')).then(() => import('./views/admin.js?v=4')).then(() => import('./views/marketing.js?v=4'))
+  .then(() => import('./views/customers.js?v=4')).then(() => import('./views/settings.js?v=4')).then(() => import('./views/platform.js?v=4'))
   .then(() => { boot(); })
   .catch(e => { console.error(e); renderFatal('تعذر تحميل واجهة اللوحة: ' + (e.message || e)); });
 

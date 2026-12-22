@@ -1,6 +1,6 @@
-import { el, icon, money, fmtDate, timeAgo, statusChip, banner, emptyState, skeletonCards, clear, initials } from '../util.js';
-import * as sb from '../sb.js';
-import { state, route, navigate, setTopbar, setView, currency } from '../app.js';
+import { el, icon, money, fmtDate, timeAgo, statusChip, banner, emptyState, skeletonCards, clear, initials } from '../util.js?v=4';
+import * as sb from '../sb.js?v=4';
+import { state, route, navigate, setTopbar, setView, currency } from '../app.js?v=4';
 
 route(/^\/customers$/, async () => {
   const store = state.store;
