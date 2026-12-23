@@ -1,5 +1,5 @@
-import { el, icon, toast, banner, initials, statusChip, fmtDate, timeAgo, openModal, clear } from './util.js?v=4';
-import * as sb from './sb.js?v=4';
+import { el, icon, toast, banner, initials, statusChip, fmtDate, timeAgo, openModal, clear } from './util.js?v=5';
+import * as sb from './sb.js?v=5';
 
 // ---------- Global state ----------
 export const state = {
@@ -115,6 +115,20 @@ function renderFatal(message) {
   );
 }
 
+
+// Password field with a show/hide (eye) toggle, so the user can verify what
+// was typed or autofilled by the phone keyboard / password manager.
+function passwordField(input) {
+  const btn = el('button', { type: 'button', class: 'pass-toggle', 'aria-label': 'إظهار كلمة المرور', title: 'إظهار كلمة المرور', onclick: () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    clear(btn).appendChild(icon(show ? 'eyeOff' : 'eye'));
+    btn.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
+    btn.title = show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور';
+  } }, icon('eye'));
+  return el('div', { class: 'pass-wrap' }, input, btn);
+}
+
 let authMode = 'login';
 function renderAuthScreen(mode = 'login') {
   authMode = mode;
@@ -206,10 +220,14 @@ function renderAuthScreen(mode = 'login') {
         try {
           await sb.signIn(email.value, pass.value);
           await bootFresh();
-        } catch (ex) { err.appendChild(banner('error', 'تعذر تسجيل الدخول — ' + sb.describeError(ex))); btn.disabled = false; btn.textContent = 'دخول'; }
+        } catch (ex) {
+          err.appendChild(banner('error', 'تعذر تسجيل الدخول — ' + sb.describeError(ex)));
+          err.appendChild(el('div', { class: 'tiny muted', style: { marginTop: '6px' } }, 'البريد المُرسل: ' + email.value.trim() + ' · طول كلمة المرور: ' + pass.value.length + ' حرف'));
+          btn.disabled = false; btn.textContent = 'دخول';
+        }
       } },
         el('div', { class: 'field' }, el('label', {}, 'البريد الإلكتروني'), email),
-        el('div', { class: 'field' }, el('label', {}, 'كلمة المرور'), pass),
+        el('div', { class: 'field' }, el('label', {}, 'كلمة المرور'), passwordField(pass)),
         err, btn);
       form.appendChild(f);
       form.appendChild(el('div', { class: 'auth-foot' }, 'نسيت كلمة المرور؟ ', el('button', { class: 'link', type: 'button', onclick: () => renderAuthScreen('forgot') }, 'استعادة كلمة المرور')));
@@ -239,7 +257,7 @@ function renderAuthScreen(mode = 'login') {
         el('div', { class: 'field' }, el('label', {}, 'الاسم الكامل'), name),
         el('div', { class: 'field' }, el('label', {}, 'رقم الهاتف'), phone),
         el('div', { class: 'field' }, el('label', {}, 'البريد الإلكتروني (هو اسم الدخول)'), email),
-        el('div', { class: 'field' }, el('label', {}, 'كلمة المرور'), pass, el('div', { class: 'hint' }, 'لا تشارك كلمة المرور مع أحد. يتم تشفيرها في Supabase ولا تُخزَّن كنص داخل التطبيق.')),
+        el('div', { class: 'field' }, el('label', {}, 'كلمة المرور'), passwordField(pass), el('div', { class: 'hint' }, 'لا تشارك كلمة المرور مع أحد. يتم تشفيرها في Supabase ولا تُخزَّن كنص داخل التطبيق.')),
         err, btn);
       form.appendChild(f);
       form.appendChild(el('div', { class: 'auth-foot' }, 'لديك حساب بالفعل؟ ', el('button', { class: 'link', type: 'button', onclick: () => { tab = 'login'; renderForm(); } }, 'تسجيل الدخول')));
@@ -267,7 +285,7 @@ function renderAuthScreen(mode = 'login') {
   }
   const foot = el('div', { class: 'auth-foot' },
     el('button', { class: 'link', onclick: () => renderAuthScreen('setup') }, 'إعدادات الاتصال بـ Supabase'),
-    el('div', { class: 'tiny muted', style: { marginTop: '8px' } }, 'إصدار اللوحة v4 · ' + (sb.getConfig().url || 'لم يُضبط الاتصال')));
+    el('div', { class: 'tiny muted', style: { marginTop: '8px' } }, 'إصدار اللوحة v5 · ' + (sb.getConfig().url || 'لم يُضبط الاتصال')));
   card.appendChild(foot);
   root.appendChild(el('div', { class: 'auth-wrap' }, card));
 }
@@ -519,9 +537,9 @@ function setTopbarRefreshBell() {
 window.addEventListener('fe:store-updated', async () => { await loadContext(); renderShell(); renderRoute(); });
 
 // ---------- Register routes (views) ----------
-import('./views/auth.js?v=4').then(() => import('./views/dashboard.js?v=4')).then(() => import('./views/products.js?v=4'))
-  .then(() => import('./views/orders.js?v=4')).then(() => import('./views/admin.js?v=4')).then(() => import('./views/marketing.js?v=4'))
-  .then(() => import('./views/customers.js?v=4')).then(() => import('./views/settings.js?v=4')).then(() => import('./views/platform.js?v=4'))
+import('./views/auth.js?v=5').then(() => import('./views/dashboard.js?v=5')).then(() => import('./views/products.js?v=5'))
+  .then(() => import('./views/orders.js?v=5')).then(() => import('./views/admin.js?v=5')).then(() => import('./views/marketing.js?v=5'))
+  .then(() => import('./views/customers.js?v=5')).then(() => import('./views/settings.js?v=5')).then(() => import('./views/platform.js?v=5'))
   .then(() => { boot(); })
   .catch(e => { console.error(e); renderFatal('تعذر تحميل واجهة اللوحة: ' + (e.message || e)); });
 

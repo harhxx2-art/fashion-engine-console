@@ -1,6 +1,6 @@
-import { el, icon, toast, banner, field, setFieldError, compressImage, clear } from '../util.js?v=4';
-import * as sb from '../sb.js?v=4';
-import { state, route, navigate, setTopbar, setView, reloadSettings, reloadCategories, emit, currency } from '../app.js?v=4';
+import { el, icon, toast, banner, field, setFieldError, compressImage, clear } from '../util.js?v=5';
+import * as sb from '../sb.js?v=5';
+import { state, route, navigate, setTopbar, setView, reloadSettings, reloadCategories, emit, currency } from '../app.js?v=5';
 
 const DEFAULT_COLORS = { primary: '#1C1C1E', secondary: '#B8935A', background: '#F6F5F2', offer: '#1F8A5B', primaryDark: '#E3C48A', backgroundDark: '#0F1012' };
 const COLOR_LABELS = [

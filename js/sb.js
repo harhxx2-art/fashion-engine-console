@@ -197,7 +197,9 @@ export async function request(method, path, { body, headers = {}, auth = true, p
 
 // ---------- Auth ----------
 export async function signIn(email, password) {
-  const data = await request('POST', '/auth/v1/token?grant_type=password', { body: { email: String(email).trim(), password }, auth: false });
+  // Only the e-mail is trimmed. The password is sent byte-for-byte as typed
+  // (no trim, no case change, UTF-8 JSON).
+  const data = await request('POST', '/auth/v1/token?grant_type=password', { body: { email: String(email).trim(), password: String(password) }, auth: false });
   if (!data || !data.access_token) throw new ApiError('تعذر تسجيل الدخول', 401);
   saveSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user });
   return data.user;

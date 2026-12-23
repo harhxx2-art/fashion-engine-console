@@ -120,6 +120,11 @@ p { margin: 0; }
   padding: 11px 14px; outline: none; transition: border-color .15s, box-shadow .15s; min-height: 46px;
 }
 textarea.input { min-height: 96px; resize: vertical; line-height: 1.7; }
+.pass-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+.pass-wrap .input { padding-left: 46px; }
+.pass-toggle { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: grid; place-items: center; border: none; background: transparent; color: var(--text-2, #666); cursor: pointer; border-radius: 10px; }
+.pass-toggle:hover { background: color-mix(in srgb, var(--gold) 15%, transparent); color: var(--text, #111); }
+.pass-toggle svg { width: 20px; height: 20px; }
 .input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 22%, transparent); }
 .input::placeholder { color: var(--text-3); }
 .input.err { border-color: var(--red); }
