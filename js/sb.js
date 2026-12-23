@@ -164,19 +164,45 @@ export async function request(method, path, { body, headers = {}, auth = true, p
     body = JSON.stringify(body);
   }
   if (prefer) h.Prefer = prefer;
-  let res;
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 25000);
-  try { res = await fetch(url, { method, headers: h, body, signal: ctl.signal }); }
-  catch (err) {
+  // Safe-to-repeat requests are retried on network failures / timeouts / 5xx,
+  // because phone networks can drop a request sporadically. Non-idempotent
+  // writes are sent once only, so they can never be duplicated by a retry.
+  const canRetryNet = method === 'GET' || method === 'HEAD'
+    || path.startsWith('/auth/v1/token')
+    || path.includes('/rpc/validate_coupon')
+    || path.includes('/rpc/create_order');
+  const maxAttempts = canRetryNet ? 3 : 1;
+  const attemptTimeout = 18000;
+  let res = null;
+  let lastErr = null;
+  let attempt = 0;
+  for (attempt = 1; attempt <= maxAttempts; attempt++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), attemptTimeout);
+    try {
+      res = await fetch(url, { method, headers: h, body, signal: ctl.signal });
+      clearTimeout(timer);
+      if (res.status >= 500 && attempt < maxAttempts) { await new Promise(r => setTimeout(r, 1000 * attempt)); continue; }
+      break;
+    } catch (err) {
+      clearTimeout(timer);
+      lastErr = err;
+      if (attempt < maxAttempts) { await new Promise(r => setTimeout(r, 1200 * attempt)); continue; }
+    }
+  }
+  if (!res) {
+    const err = lastErr;
     const ename = (err && err.name) || 'Error';
     const emsg = (err && err.message) || String(err);
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    let host = ''; try { host = new URL(url).host; } catch {}
     const detail = ename + ': ' + emsg
-      + (ename === 'AbortError' ? ' (انتهت مهلة الطلب بعد 25 ثانية)' : '')
-      + (offline ? ' · الجهاز يشير إلى عدم وجود اتصال بالإنترنت' : '');
+      + (ename === 'AbortError' ? ' (انتهت مهلة المحاولة بعد ' + Math.round(attemptTimeout / 1000) + ' ثانية)' : '')
+      + (maxAttempts > 1 ? ' · بعد ' + maxAttempts + ' محاولات' : '')
+      + (offline ? ' · الجهاز يشير إلى عدم وجود اتصال بالإنترنت' : '')
+      + (host ? ' · الخادم: ' + host : '');
     throw new ApiError('تعذر الاتصال بالخادم', 0, 'network', detail);
-  } finally { clearTimeout(timer); }
+  }
   if (res.status === 401 && auth && retry && session && session.refresh_token) {
     if (await refreshSession()) return request(method, path, { body, headers, prefer, retry: false, base });
   }
@@ -318,26 +344,35 @@ export function deleteObject(bucket, path) {
 }
 export async function checkConnection(timeoutMs = 12000) {
   if (!isConfigured()) return { ok: false, error: 'لم يُضبط رابط المشروع أو المفتاح العام', status: 0 };
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), timeoutMs);
-  try {
-    // A lightweight, RLS-protected REST read: HTTP 200 means URL + publishable key are accepted.
-    const res = await fetch(`${config.url}/rest/v1/stores?select=id&limit=1`, {
-      headers: { apikey: config.anonKey, Accept: 'application/json' }, signal: ctl.signal,
-    });
-    if (res.ok) return { ok: true, status: res.status };
-    let msg = `HTTP ${res.status}`;
-    try { const d = await res.json(); msg = d.message || d.error_description || d.error || msg; } catch {}
-    return { ok: false, error: msg, status: res.status };
-  } catch (e) {
-    const ename = (e && e.name) || 'Error';
-    const emsg = (e && e.message) || String(e);
-    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    const detail = ename + ': ' + emsg
-      + (ename === 'AbortError' ? ' (انتهت مهلة الطلب بعد ' + Math.round(timeoutMs / 1000) + ' ثانية)' : '')
-      + (offline ? ' · الجهاز يشير إلى عدم وجود اتصال بالإنترنت' : '');
-    return { ok: false, error: detail, status: 0 };
-  } finally { clearTimeout(timer); }
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      // A lightweight, RLS-protected REST read: HTTP 200 means URL + publishable key are accepted.
+      const res = await fetch(`${config.url}/rest/v1/stores?select=id&limit=1`, {
+        headers: { apikey: config.anonKey, Accept: 'application/json' }, signal: ctl.signal,
+      });
+      if (res.ok) return { ok: true, status: res.status };
+      let msg = `HTTP ${res.status}`;
+      try { const d = await res.json(); msg = d.message || d.error_description || d.error || msg; } catch {}
+      return { ok: false, error: msg, status: res.status };
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 2) { await new Promise(r => setTimeout(r, 1000)); continue; }
+    } finally { clearTimeout(timer); }
+  }
+  const e = lastErr;
+  const ename = (e && e.name) || 'Error';
+  const emsg = (e && e.message) || String(e);
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  let host = ''; try { host = new URL(config.url).host; } catch {}
+  const detail = ename + ': ' + emsg
+    + (ename === 'AbortError' ? ' (انتهت مهلة المحاولة بعد ' + Math.round(timeoutMs / 1000) + ' ثانية)' : '')
+    + ' · بعد محاولتين'
+    + (offline ? ' · الجهاز يشير إلى عدم وجود اتصال بالإنترنت' : '')
+    + (host ? ' · الخادم: ' + host : '');
+  return { ok: false, error: detail, status: 0 };
 }
 export async function refreshConfigFromProject() {
   return (await checkConnection()).ok;

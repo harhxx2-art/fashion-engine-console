@@ -1,6 +1,6 @@
-import { el, icon, money, fmtNum, discountPercent, toast, banner, openModal, confirmDialog, emptyState, skeletonCards, field, setFieldError, compressImage, clear, statusChip } from '../util.js?v=5';
-import * as sb from '../sb.js?v=5';
-import { state, route, navigate, setTopbar, setView, currency, reloadCategories } from '../app.js?v=5';
+import { el, icon, money, fmtNum, discountPercent, toast, banner, openModal, confirmDialog, emptyState, skeletonCards, field, setFieldError, compressImage, clear, statusChip } from '../util.js?v=6';
+import * as sb from '../sb.js?v=6';
+import { state, route, navigate, setTopbar, setView, currency, reloadCategories } from '../app.js?v=6';
 
 const COMMON_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
 const uid = () => 'tmp-' + Math.random().toString(36).slice(2, 10);

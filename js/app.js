@@ -1,5 +1,5 @@
-import { el, icon, toast, banner, initials, statusChip, fmtDate, timeAgo, openModal, clear } from './util.js?v=5';
-import * as sb from './sb.js?v=5';
+import { el, icon, toast, banner, initials, statusChip, fmtDate, timeAgo, openModal, clear } from './util.js?v=6';
+import * as sb from './sb.js?v=6';
 
 // ---------- Global state ----------
 export const state = {
@@ -285,7 +285,7 @@ function renderAuthScreen(mode = 'login') {
   }
   const foot = el('div', { class: 'auth-foot' },
     el('button', { class: 'link', onclick: () => renderAuthScreen('setup') }, 'إعدادات الاتصال بـ Supabase'),
-    el('div', { class: 'tiny muted', style: { marginTop: '8px' } }, 'إصدار اللوحة v5 · ' + (sb.getConfig().url || 'لم يُضبط الاتصال')));
+    el('div', { class: 'tiny muted', style: { marginTop: '8px' } }, 'إصدار اللوحة v6 · ' + (sb.getConfig().url || 'لم يُضبط الاتصال')));
   card.appendChild(foot);
   root.appendChild(el('div', { class: 'auth-wrap' }, card));
 }
@@ -537,9 +537,9 @@ function setTopbarRefreshBell() {
 window.addEventListener('fe:store-updated', async () => { await loadContext(); renderShell(); renderRoute(); });
 
 // ---------- Register routes (views) ----------
-import('./views/auth.js?v=5').then(() => import('./views/dashboard.js?v=5')).then(() => import('./views/products.js?v=5'))
-  .then(() => import('./views/orders.js?v=5')).then(() => import('./views/admin.js?v=5')).then(() => import('./views/marketing.js?v=5'))
-  .then(() => import('./views/customers.js?v=5')).then(() => import('./views/settings.js?v=5')).then(() => import('./views/platform.js?v=5'))
+import('./views/auth.js?v=6').then(() => import('./views/dashboard.js?v=6')).then(() => import('./views/products.js?v=6'))
+  .then(() => import('./views/orders.js?v=6')).then(() => import('./views/admin.js?v=6')).then(() => import('./views/marketing.js?v=6'))
+  .then(() => import('./views/customers.js?v=6')).then(() => import('./views/settings.js?v=6')).then(() => import('./views/platform.js?v=6'))
   .then(() => { boot(); })
   .catch(e => { console.error(e); renderFatal('تعذر تحميل واجهة اللوحة: ' + (e.message || e)); });
 
