@@ -1,6 +1,6 @@
-import { el, icon, money, fmtDate, toast, banner, openModal, confirmDialog, emptyState, skeletonCards, field, setFieldError, compressImage, clear } from '../util.js?v=6';
-import * as sb from '../sb.js?v=6';
-import { state, route, navigate, setTopbar, setView, currency } from '../app.js?v=6';
+import { el, icon, money, fmtDate, toast, banner, openModal, confirmDialog, emptyState, skeletonCards, field, setFieldError, compressImage, clear } from '../util.js?v=7';
+import * as sb from '../sb.js?v=7';
+import { state, route, navigate, setTopbar, setView, currency } from '../app.js?v=7';
 
 function toLocalInput(iso) {
   if (!iso) return '';

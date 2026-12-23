@@ -1,7 +1,7 @@
-import { el, icon, toast, banner, confirmDialog, emptyState, skeletonCards, clear, field, setFieldError } from '../util.js?v=6';
-import * as sb from '../sb.js?v=6';
-import { state, route, navigate, setTopbar, setView, reloadCategories, lowStockThreshold } from '../app.js?v=6';
-import { openCategoryModal } from './products.js?v=6';
+import { el, icon, toast, banner, confirmDialog, emptyState, skeletonCards, clear, field, setFieldError } from '../util.js?v=7';
+import * as sb from '../sb.js?v=7';
+import { state, route, navigate, setTopbar, setView, reloadCategories, lowStockThreshold } from '../app.js?v=7';
+import { openCategoryModal } from './products.js?v=7';
 
 const ICON_LABELS = { man: 'رجالي', woman: 'حريمي', child: 'أطفال', shoe: 'أحذية', watch: 'إكسسوارات', category: 'عام' };
 

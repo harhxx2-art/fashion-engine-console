@@ -1,5 +1,5 @@
-import { el, icon, toast, banner, initials, statusChip, fmtDate, timeAgo, openModal, clear } from './util.js?v=6';
-import * as sb from './sb.js?v=6';
+import { el, icon, toast, banner, initials, statusChip, fmtDate, timeAgo, openModal, clear } from './util.js?v=7';
+import * as sb from './sb.js?v=7';
 
 // ---------- Global state ----------
 export const state = {
@@ -65,6 +65,13 @@ async function boot() {
   startPolling();
 }
 
+async function fillStoreDetails(st) {
+  const s = await sb.from('store_settings').select('*').eq('store_id', st.id).maybeSingle();
+  state.settings = s || {};
+  const cats = await sb.from('categories').select('*').eq('store_id', st.id).order('sort_order', { ascending: true });
+  state.categories = Array.isArray(cats) ? cats : [];
+}
+
 export async function loadContext() {
   const user = sb.currentUser();
   state.user = user;
@@ -83,11 +90,22 @@ export async function loadContext() {
     if (st) {
       state.store = st;
       state.adminRole = m.role;
-      const s = await sb.from('store_settings').select('*').eq('store_id', st.id).maybeSingle();
-      state.settings = s || {};
-      const cats = await sb.from('categories').select('*').eq('store_id', st.id).order('sort_order', { ascending: true });
-      state.categories = Array.isArray(cats) ? cats : [];
+      await fillStoreDetails(st);
+      return;
     }
+  }
+  // Platform admin without an owner membership: open the first store so the
+  // products/orders pages work directly (RLS already allows platform admins).
+  if (state.isPlatformAdmin) {
+    try {
+      const rows = await sb.from('stores').select('*').order('created_at', { ascending: true }).limit(1);
+      const st = Array.isArray(rows) ? rows[0] : null;
+      if (st) {
+        state.store = st;
+        state.adminRole = 'owner';
+        await fillStoreDetails(st);
+      }
+    } catch {}
   }
 }
 
@@ -285,7 +303,7 @@ function renderAuthScreen(mode = 'login') {
   }
   const foot = el('div', { class: 'auth-foot' },
     el('button', { class: 'link', onclick: () => renderAuthScreen('setup') }, 'إعدادات الاتصال بـ Supabase'),
-    el('div', { class: 'tiny muted', style: { marginTop: '8px' } }, 'إصدار اللوحة v6 · ' + (sb.getConfig().url || 'لم يُضبط الاتصال')));
+    el('div', { class: 'tiny muted', style: { marginTop: '8px' } }, 'إصدار اللوحة v7 · ' + (sb.getConfig().url || 'لم يُضبط الاتصال')));
   card.appendChild(foot);
   root.appendChild(el('div', { class: 'auth-wrap' }, card));
 }
@@ -537,9 +555,9 @@ function setTopbarRefreshBell() {
 window.addEventListener('fe:store-updated', async () => { await loadContext(); renderShell(); renderRoute(); });
 
 // ---------- Register routes (views) ----------
-import('./views/auth.js?v=6').then(() => import('./views/dashboard.js?v=6')).then(() => import('./views/products.js?v=6'))
-  .then(() => import('./views/orders.js?v=6')).then(() => import('./views/admin.js?v=6')).then(() => import('./views/marketing.js?v=6'))
-  .then(() => import('./views/customers.js?v=6')).then(() => import('./views/settings.js?v=6')).then(() => import('./views/platform.js?v=6'))
+import('./views/auth.js?v=7').then(() => import('./views/dashboard.js?v=7')).then(() => import('./views/products.js?v=7'))
+  .then(() => import('./views/orders.js?v=7')).then(() => import('./views/admin.js?v=7')).then(() => import('./views/marketing.js?v=7'))
+  .then(() => import('./views/customers.js?v=7')).then(() => import('./views/settings.js?v=7')).then(() => import('./views/platform.js?v=7'))
   .then(() => { boot(); })
   .catch(e => { console.error(e); renderFatal('تعذر تحميل واجهة اللوحة: ' + (e.message || e)); });
 

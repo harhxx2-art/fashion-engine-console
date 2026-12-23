@@ -1,6 +1,6 @@
-import { el, icon, money, fmtDate, timeAgo, statusChip, toast, banner, openModal, confirmDialog, emptyState, skeletonCards, paymentLabel, clear, STATUS, STATUS_FLOW } from '../util.js?v=6';
-import * as sb from '../sb.js?v=6';
-import { state, route, navigate, setTopbar, setView, currency } from '../app.js?v=6';
+import { el, icon, money, fmtDate, timeAgo, statusChip, toast, banner, openModal, confirmDialog, emptyState, skeletonCards, paymentLabel, clear, STATUS, STATUS_FLOW } from '../util.js?v=7';
+import * as sb from '../sb.js?v=7';
+import { state, route, navigate, setTopbar, setView, currency } from '../app.js?v=7';
 
 const NEXT_STEP = {
   NEW: { to: 'CONFIRMING', label: 'قبول الطلب وتأكيده', icon: 'check' },
